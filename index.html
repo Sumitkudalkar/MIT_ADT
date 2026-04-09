@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Farm Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;700&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --soil:    #3d2b1f;
+  --straw:   #c8a96e;
+  --wheat:   #e8d5a3;
+  --leaf:    #4a7c59;
+  --sun:     #e8a020;
+  --heat:    #c0392b;
+  --rain:    #2980b9;
+  --earth:   #8B5E3C;
+  --cream:   #fdf6e3;
+  --card-bg: #fffef9;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--cream);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.top-band {
+  height: 6px;
+  background: repeating-linear-gradient(90deg,
+    var(--leaf) 0px, var(--leaf) 20px,
+    var(--straw) 20px, var(--straw) 40px,
+    var(--soil) 40px, var(--soil) 60px,
+    var(--earth) 60px, var(--earth) 80px);
+}
+
+.header {
+  background: var(--soil);
+  color: var(--wheat);
+  padding: 2rem 2.5rem 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+.header::before {
+  content:''; position:absolute; right:-60px; top:-60px;
+  width:220px; height:220px; border-radius:50%;
+  background:rgba(200,169,110,0.08);
+}
+.header-top {
+  display:flex; align-items:flex-start;
+  justify-content:space-between; flex-wrap:wrap;
+  gap:1rem; position:relative;
+}
+.farm-title {
+  font-family:'Playfair Display',serif;
+  font-size:28px; font-weight:700;
+  color:var(--wheat); line-height:1.2;
+}
+.farm-sub { font-size:13px; color:var(--straw); margin-top:4px; opacity:.85; }
+
+.connection-badge {
+  display:flex; align-items:center; gap:8px;
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.12);
+  border-radius:999px; padding:6px 14px;
+  font-size:12px; color:var(--wheat); white-space:nowrap;
+}
+
+.pulse-dot {
+  width:8px; height:8px; border-radius:50%;
+  background:#aaa; flex-shrink:0;
+}
+.pulse-dot.online  { background:#6dbb8a; box-shadow:0 0 0 3px rgba(109,187,138,.25); animation:glow 2s infinite; }
+.pulse-dot.offline { background:#e57373; }
+.pulse-dot.waiting { background:var(--sun); animation:blink 1.2s infinite; }
+
+@keyframes glow  { 0%,100%{box-shadow:0 0 0 3px rgba(109,187,138,.25)} 50%{box-shadow:0 0 0 6px rgba(109,187,138,.1)} }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.header-time { font-size:12px; color:var(--straw); opacity:.7; margin-top:1.25rem; position:relative; }
+
+.tip-bar {
+  background:var(--leaf); color:#fff;
+  padding:10px 2.5rem; font-size:13px;
+  display:flex; align-items:center; gap:10px;
+}
+.tip-bar span { opacity:.92; line-height:1.5; }
+
+.main { padding:2rem 2.5rem; max-width:960px; }
+
+/* 3-column reading grid */
+.reading-grid {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:16px; margin-bottom:2rem;
+}
+@media(max-width:640px){ .reading-grid{ grid-template-columns:1fr; } }
+@media(max-width:900px) and (min-width:641px){ .reading-grid{ grid-template-columns:1fr 1fr; } }
+
+.reading-card {
+  background:var(--card-bg);
+  border-radius:16px;
+  border:1.5px solid rgba(61,43,31,.08);
+  padding:1.5rem; position:relative;
+  overflow:hidden; transition:transform .2s;
+}
+.reading-card:hover { transform:translateY(-2px); }
+.reading-card::before {
+  content:''; position:absolute;
+  top:0; left:0; right:0; height:4px;
+  border-radius:16px 16px 0 0;
+}
+.reading-card.temp::before { background:linear-gradient(90deg,#e8a020,#c0392b); }
+.reading-card.hum::before  { background:linear-gradient(90deg,#2980b9,#4a7c59); }
+.reading-card.soil::before { background:linear-gradient(90deg,#8B5E3C,#4a7c59); }
+
+.card-icon-wrap {
+  width:44px; height:44px; border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  margin-bottom:1rem; font-size:22px;
+}
+.temp .card-icon-wrap { background:#fff3e0; }
+.hum  .card-icon-wrap { background:#e3f2fd; }
+.soil .card-icon-wrap { background:#efebe9; }
+
+.card-label {
+  font-size:12px; font-weight:500;
+  text-transform:uppercase; letter-spacing:.08em;
+  color:#999; margin-bottom:6px;
+}
+.card-reading {
+  font-family:'Playfair Display',serif;
+  font-size:52px; font-weight:700; line-height:1;
+}
+.temp .card-reading { color:var(--heat); }
+.hum  .card-reading { color:var(--rain); }
+.soil .card-reading { color:var(--earth); }
+
+.card-unit { font-size:20px; font-weight:500; opacity:.5; margin-left:2px; }
+
+/* Soil moisture bar */
+.moisture-bar-wrap {
+  margin-top:10px;
+  background:#ede8e0;
+  border-radius:999px;
+  height:8px; overflow:hidden;
+}
+.moisture-bar {
+  height:100%; border-radius:999px;
+  background:linear-gradient(90deg,#c0392b,#e8a020,#4a7c59);
+  transition:width .8s ease;
+  width:0%;
+}
+
+.card-advice {
+  margin-top:10px; font-size:13px; color:#555;
+  background:#f9f7f2; border-radius:8px;
+  padding:8px 12px; line-height:1.5; min-height:40px;
+}
+.card-updated { font-size:11px; color:#bbb; margin-top:8px; }
+
+/* LED Control */
+.led-section {
+  background:var(--card-bg); border-radius:16px;
+  border:1.5px solid rgba(61,43,31,.08);
+  padding:1.5rem; margin-bottom:2rem;
+}
+.section-title {
+  font-family:'Playfair Display',serif;
+  font-size:17px; font-weight:500;
+  color:var(--soil); margin-bottom:4px;
+}
+.section-sub { font-size:12px; color:#aaa; margin-bottom:1.25rem; }
+
+.led-controls {
+  display:flex; align-items:center;
+  gap:12px; flex-wrap:wrap;
+}
+.led-indicator {
+  width:36px; height:36px; border-radius:50%;
+  border:3px solid #ccc; transition:all .4s;
+  flex-shrink:0; background:#e0e0e0;
+}
+.led-indicator.on {
+  background:#ffe082; border-color:#ffb300;
+  box-shadow:0 0 12px rgba(255,193,7,.6),0 0 24px rgba(255,193,7,.2);
+}
+.led-indicator.off { background:#e0e0e0; border-color:#bdbdbd; box-shadow:none; }
+
+.btn {
+  padding:10px 22px; border-radius:10px; border:none;
+  font-family:'DM Sans',sans-serif; font-size:14px;
+  font-weight:500; cursor:pointer; transition:all .15s;
+}
+.btn:active { transform:scale(.97); }
+.btn-on  { background:var(--sun); color:#fff; }
+.btn-on:hover  { background:#d4911c; }
+.btn-off { background:#f0ede8; color:var(--soil); }
+.btn-off:hover { background:#e0ddd8; }
+.btn-on.active  { box-shadow:0 0 0 3px rgba(232,160,32,.35); }
+.btn-off.active { box-shadow:0 0 0 3px rgba(61,43,31,.15); }
+.led-label { font-size:13px; color:#777; }
+
+/* History */
+.history-section {
+  background:var(--card-bg); border-radius:16px;
+  border:1.5px solid rgba(61,43,31,.08);
+  overflow:hidden; margin-bottom:2rem;
+}
+.history-header { padding:1.25rem 1.5rem 0; }
+
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th {
+  text-align:left; padding:10px 1.5rem;
+  font-size:11px; font-weight:500;
+  letter-spacing:.07em; text-transform:uppercase;
+  color:#bbb; background:#faf8f4;
+  border-bottom:1px solid rgba(0,0,0,.05);
+}
+td {
+  padding:10px 1.5rem;
+  border-bottom:1px solid rgba(0,0,0,.04);
+  color:#444;
+}
+tr:last-child td { border-bottom:none; }
+tr:hover td { background:#fdf9f2; }
+.no-data { text-align:center; padding:2.5rem; color:#ccc; font-size:13px; }
+
+.footer { font-size:11px; color:#ccc; padding:0 2.5rem 2rem; }
+</style>
+</head>
+<body>
+
+<div class="top-band"></div>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="farm-title">🌾 Farm Monitor</div>
+      <div class="farm-sub">Node 1 — Greenhouse sensor</div>
+    </div>
+    <div class="connection-badge">
+      <div class="pulse-dot waiting" id="dot"></div>
+      <span id="status-text">Connecting...</span>
+    </div>
+  </div>
+  <div class="header-time" id="clock"></div>
+</div>
+
+<div class="tip-bar">
+  <span>💡</span>
+  <span id="tip-text">This dashboard shows live temperature, humidity and soil moisture from your field sensor. Refreshes every 3 seconds.</span>
+</div>
+
+<div class="main">
+
+  <div class="reading-grid">
+
+    <div class="reading-card temp">
+      <div class="card-icon-wrap">🌡️</div>
+      <div class="card-label">Temperature</div>
+      <div class="card-reading" id="temp-val">—<span class="card-unit">°C</span></div>
+      <div class="card-advice" id="temp-advice">Waiting for sensor...</div>
+      <div class="card-updated" id="temp-time"></div>
+    </div>
+
+    <div class="reading-card hum">
+      <div class="card-icon-wrap">💧</div>
+      <div class="card-label">Humidity</div>
+      <div class="card-reading" id="hum-val">—<span class="card-unit">%</span></div>
+      <div class="card-advice" id="hum-advice">Waiting for sensor...</div>
+      <div class="card-updated" id="hum-time"></div>
+    </div>
+
+    <div class="reading-card soil">
+      <div class="card-icon-wrap">🌱</div>
+      <div class="card-label">Soil Moisture</div>
+      <div class="card-reading" id="soil-val">—<span class="card-unit">%</span></div>
+      <div class="moisture-bar-wrap">
+        <div class="moisture-bar" id="moisture-bar"></div>
+      </div>
+      <div class="card-advice" id="soil-advice">Waiting for sensor...</div>
+      <div class="card-updated" id="soil-time"></div>
+    </div>
+
+  </div>
+
+  <div class="led-section">
+    <div class="section-title">💡 Light Control</div>
+    <div class="section-sub">Turn the field light ON or OFF from here</div>
+    <div class="led-controls">
+      <div class="led-indicator off" id="led-bulb"></div>
+      <button class="btn btn-on" id="btn-on" onclick="setLED('ON')">Turn ON</button>
+      <button class="btn btn-off active" id="btn-off" onclick="setLED('OFF')">Turn OFF</button>
+      <span class="led-label" id="led-label">Light is currently <strong>OFF</strong></span>
+    </div>
+  </div>
+
+  <div class="history-section">
+    <div class="history-header">
+      <div class="section-title">📋 Recent Readings</div>
+      <div class="section-sub" style="margin-bottom:1rem">Last 20 measurements from your sensor</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Temp (°C)</th>
+          <th>Humidity (%)</th>
+          <th>Soil (%)</th>
+          <th>Conditions</th>
+        </tr>
+      </thead>
+      <tbody id="history-body">
+        <tr><td colspan="5" class="no-data">🌱 Waiting for first reading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer" id="footer">Auto-refreshes every 3 seconds · node_1 · Farm Monitor v2</div>
+
+<script>
+const BACKEND = "http://10.177.46.236:8000/sensor-data";
+const LED_URL = "http://10.177.46.236:8000/led-command";
+const DEVICE  = "node_1";
+const readings = [];
+
+const tempEl     = document.getElementById("temp-val");
+const humEl      = document.getElementById("hum-val");
+const soilEl     = document.getElementById("soil-val");
+const moistBar   = document.getElementById("moisture-bar");
+const tempAdvice = document.getElementById("temp-advice");
+const humAdvice  = document.getElementById("hum-advice");
+const soilAdvice = document.getElementById("soil-advice");
+const tempTime   = document.getElementById("temp-time");
+const humTime    = document.getElementById("hum-time");
+const soilTime   = document.getElementById("soil-time");
+const dot        = document.getElementById("dot");
+const statusTxt  = document.getElementById("status-text");
+const tbody      = document.getElementById("history-body");
+const footer     = document.getElementById("footer");
+const tipText    = document.getElementById("tip-text");
+const ledBulb    = document.getElementById("led-bulb");
+const ledLabel   = document.getElementById("led-label");
+const btnOn      = document.getElementById("btn-on");
+const btnOff     = document.getElementById("btn-off");
+const clock      = document.getElementById("clock");
+
+setInterval(() => {
+  clock.textContent = new Date().toLocaleString('en-IN', {
+    weekday:'long', year:'numeric', month:'long',
+    day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit'
+  });
+}, 1000);
+
+function setStatus(state, msg) {
+  dot.className = "pulse-dot " + state;
+  statusTxt.textContent = msg;
+}
+
+function tempAdviceText(t) {
+  if (t < 10)  return "🥶 Too cold! Crops may be at risk. Consider heating.";
+  if (t < 18)  return "🌤️ Cool weather. Good for leafy crops like lettuce.";
+  if (t < 28)  return "✅ Great temperature! Most crops will grow well.";
+  if (t < 35)  return "☀️ Warm. Water your plants more frequently today.";
+  return           "🔥 Very hot! Shade your plants and water immediately.";
+}
+
+function humAdviceText(h) {
+  if (h < 30)  return "🏜️ Very dry air. Water your crops now!";
+  if (h < 50)  return "💨 Low humidity. Consider irrigation today.";
+  if (h < 70)  return "✅ Humidity is good. Crops should be happy.";
+  if (h < 85)  return "🌫️ High humidity. Watch out for fungal diseases.";
+  return           "🌧️ Too humid! Improve ventilation to prevent mold.";
+}
+
+function soilAdviceText(s) {
+  if (s < 20)  return "🏜️ Soil is very dry! Water your plants right now.";
+  if (s < 40)  return "💧 Soil is getting dry. Irrigation recommended soon.";
+  if (s < 70)  return "✅ Soil moisture is good. Plants should be healthy.";
+  if (s < 85)  return "🌊 Soil is quite wet. Hold off on watering today.";
+  return           "🌧️ Soil is waterlogged! Check drainage immediately.";
+}
+
+function conditionSummary(t, h, s) {
+  if (t > 34)       return "🔥 Very hot";
+  if (t < 10)       return "🥶 Very cold";
+  if (s < 20)       return "🏜️ Dry soil";
+  if (s > 84)       return "🌊 Wet soil";
+  if (h > 84)       return "🌧️ Too humid";
+  if (t >= 18 && t <= 28 && h >= 50 && h <= 70 && s >= 40 && s <= 70) return "✅ Ideal";
+  return "🌤️ Moderate";
+}
+
+function updateLEDUI(state) {
+  ledBulb.className = "led-indicator " + (state === "ON" ? "on" : "off");
+  ledLabel.innerHTML = "Light is currently <strong>" + state + "</strong>";
+  btnOn.className  = "btn btn-on"  + (state === "ON"  ? " active" : "");
+  btnOff.className = "btn btn-off" + (state === "OFF" ? " active" : "");
+}
+
+async function setLED(state) {
+  try {
+    const res = await fetch(LED_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state })
+    });
+    if (res.ok) updateLEDUI(state);
+  } catch (e) {
+    ledLabel.innerHTML = "<span style='color:#c0392b'>Could not reach server. Check WiFi.</span>";
+  }
+}
+
+function renderHistory() {
+  if (readings.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="no-data">🌱 Waiting for first reading...</td></tr>';
+    return;
+  }
+  tbody.innerHTML = readings.slice().reverse().map(r =>
+    `<tr>
+      <td>${r.time}</td>
+      <td style="color:#c0392b;font-weight:500">${r.temp.toFixed(1)}</td>
+      <td style="color:#2980b9;font-weight:500">${r.hum.toFixed(1)}</td>
+      <td style="color:#8B5E3C;font-weight:500">${r.soil}</td>
+      <td>${conditionSummary(r.temp, r.hum, r.soil)}</td>
+    </tr>`
+  ).join("");
+}
+
+const tips = [
+  "🌡️ Ideal growing temperature for most vegetables is 18°C – 28°C.",
+  "💧 Humidity between 50% – 70% keeps fungal diseases away.",
+  "🌱 Soil moisture between 40% – 70% is ideal for most crops.",
+  "☀️ If temperature crosses 35°C, water your plants immediately.",
+  "🏜️ Soil moisture below 20% means your plants need water right now!",
+  "🌊 Soil above 85% moisture — stop watering and check drainage.",
+  "🔴 Red dot means sensor cannot be reached. Check WiFi connection.",
+  "💡 Use the light control above to switch the field light remotely.",
+];
+let tipIdx = 0;
+setInterval(() => {
+  tipIdx = (tipIdx + 1) % tips.length;
+  tipText.textContent = tips[tipIdx];
+}, 7000);
+
+async function fetchData() {
+  try {
+    const res  = await fetch(BACKEND);
+    if (!res.ok) throw new Error("Server error " + res.status);
+    const data = await res.json();
+    const node = data[DEVICE];
+
+    if (!node || node.Temperature === null || node.Humidity === null || node.SoilMoisture === null) {
+      setStatus("waiting", "Connected — no sensor data yet");
+      return;
+    }
+
+    const t   = parseFloat(node.Temperature);
+    const h   = parseFloat(node.Humidity);
+    const s   = parseInt(node.SoilMoisture);
+    const now = new Date().toLocaleTimeString();
+
+    tempEl.innerHTML       = t.toFixed(1) + '<span class="card-unit">°C</span>';
+    humEl.innerHTML        = h.toFixed(1) + '<span class="card-unit">%</span>';
+    soilEl.innerHTML       = s + '<span class="card-unit">%</span>';
+    moistBar.style.width   = Math.min(s, 100) + "%";
+
+    tempAdvice.textContent = tempAdviceText(t);
+    humAdvice.textContent  = humAdviceText(h);
+    soilAdvice.textContent = soilAdviceText(s);
+    tempTime.textContent   = "Updated at " + now;
+    humTime.textContent    = "Updated at " + now;
+    soilTime.textContent   = "Updated at " + now;
+
+    readings.push({ time: now, temp: t, hum: h, soil: s });
+    if (readings.length > 20) readings.shift();
+
+    renderHistory();
+    setStatus("online", "Live — sensor online ✓");
+    footer.textContent = "Auto-refreshes every 3 seconds · " + readings.length + " readings recorded · node_1 · Farm Monitor v2";
+
+  } catch (err) {
+    setStatus("offline", "Cannot reach sensor — check WiFi");
+  }
+}
+
+fetchData();
+setInterval(fetchData, 3000);
+</script>
+</body>
+</html>
